@@ -8,6 +8,7 @@ import requests
 import tempfile
 import traceback
 import os
+import re
 import shutil
 from bpy.props import StringProperty, IntProperty, BoolProperty, EnumProperty
 
@@ -1224,7 +1225,10 @@ class BlenderMCPServer:
             # Create a temporary directory for our files
             with tempfile.TemporaryDirectory() as temp_dir:
                 # Create temporary filenames
-                temp_mesh_path = os.path.join(temp_dir, f"{object_name}_temp.{temp_format}")
+                # Object names and prompts come from the agent. Keep only safe filename
+                # characters so a name like "../../x" can't write outside temp_dir.
+                safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", object_name)[:64] or "object"
+                temp_mesh_path = os.path.join(temp_dir, f"{safe_name}_temp.{temp_format}")
                 
                 # Select only the export object
                 bpy.ops.object.select_all(action='DESELECT')
@@ -1256,8 +1260,8 @@ class BlenderMCPServer:
                     raise FileNotFoundError(f"Failed to export temporary mesh file: {temp_mesh_path}")
                 
                 # Clean prompt for output filename
-                safe_prompt = animation_prompt.replace(" ", "_").replace("/", "-").lower()
-                output_fbx_path = os.path.join(temp_dir, f"{object_name}_{safe_prompt}.fbx")
+                safe_prompt = re.sub(r"[^a-z0-9_-]", "_", animation_prompt.lower())[:64]
+                output_fbx_path = os.path.join(temp_dir, f"{safe_name}_{safe_prompt}.fbx")
                 
                 # Read and encode the mesh file
                 with open(temp_mesh_path, "rb") as f:
